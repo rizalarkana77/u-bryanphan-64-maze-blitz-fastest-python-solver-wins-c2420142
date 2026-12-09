@@ -14,6 +14,11 @@
 # at layer 128 catches a corridor entered after an open start.  Switching
 # restarts with the plain solver, which is cheaper than converting the
 # visited bitset back to per-cell state.
+#
+# Revision note: the two paths must agree exactly -- both return the number
+# of steps from S to E, or -1 when E is unreachable.  The corridor checks
+# only choose *how* that distance is computed, never the answer itself, so
+# any small optimisation below is kept semantics-preserving by construction.
 import os
 import sys
 
@@ -33,28 +38,29 @@ def plain(grid, width):
     append = queue.append
     for x in queue:  # appending during iteration extends the BFS queue
         d = dist[x] + 1
+        answer = d - 2  # steps to any neighbour reached from x
         y = x - 1
         if dist[y] == 0:
             if y == goal:
-                return d - 2
+                return answer
             dist[y] = d
             append(y)
         y = x + 1
         if dist[y] == 0:
             if y == goal:
-                return d - 2
+                return answer
             dist[y] = d
             append(y)
         y = x - width
         if dist[y] == 0:
             if y == goal:
-                return d - 2
+                return answer
             dist[y] = d
             append(y)
         y = x + width
         if dist[y] == 0:
             if y == goal:
-                return d - 2
+                return answer
             dist[y] = d
             append(y)
     return -1
@@ -67,8 +73,9 @@ def solve(grid, rows, cols):
     open_cells = avail.bit_count()
     low_density = open_cells * 20 < rows * cols * 13  # open ratio < 0.65
     # int(..., 2) puts the first cell at the most significant bit.
-    frontier = 1 << (size - 1 - grid.find(83))
-    target = 1 << (size - 1 - grid.find(69))
+    top = size - 1
+    frontier = 1 << (top - grid.find(83))  # 'S'
+    target = 1 << (top - grid.find(69))  # 'E'
     avail ^= frontier
     depth = 0
     visited_32 = 0
